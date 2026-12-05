@@ -1,44 +1,23 @@
 #!/usr/bin/env python3 
 
-from datetime import datetime
-from aiohttp import web
-
-import websockets
 import asyncio
-import json
+
+from aiohttp import web
+import websockets
+
+from date_feed import DateFeed
 
 url = 'localhost'
 port = 7878
 socket_port = 8020
 
-clients = set()
-
-async def send_date():
-    while True:
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        msg = json.dumps({"type": "date", "data": now})
-
-        for client in list(clients):
-            try:
-                await client.send(msg)
-            except:
-                clients.remove(client)
-        
-        await asyncio.sleep(1)
-
-async def handler(websocket):
-    clients.add(websocket)
-    try:
-        await websocket.wait_closed()
-    finally:
-        clients.remove(websocket)
-
 async def index(request):
     return web.FileResponse('index.html')
 
 async def main():
-    asyncio.create_task(send_date())
-    await websockets.serve(handler, url, socket_port)
+    feed = DateFeed()
+    asyncio.create_task(feed.run())
+    await websockets.serve(feed.handle_client, url, socket_port)
     
     app = web.Application()
     app.router.add_get('/', index)
